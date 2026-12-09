@@ -13,9 +13,10 @@
       "supportsTablet": false
     },
     "android": {
-      "package": "app.getclive.clive",
+      "package": "app.clive.android",
+      "versionCode": 3,
       "adaptiveIcon": {
-        "backgroundColor": "#F8F5EF",
+        "backgroundColor": "#2C4956",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -31,11 +32,21 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F8F5EF",
+          "backgroundColor": "#2C4956",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#2C4956"
+        }
+      ],
+      "./plugins/withReleaseSigning",
+      "./plugins/withAndroidCleanup",
+      "./plugins/withLocalAndroidBuild"
     ],
     "experiments": {
       "typedRoutes": true,

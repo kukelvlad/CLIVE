@@ -1,8 +1,19 @@
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, elevation, fonts, radius, touchTarget } from '../tokens';
+import { colors, elevation, fonts, minFontSize, radius, touchTarget } from '../tokens';
+import { useTextScale } from '../textScale';
 
 export interface ScreenPlayer {
   name?: string;
@@ -23,7 +34,18 @@ export interface ScreenProps {
    * no matter how tall the content above them is.
    */
   footer?: ReactNode;
+  /**
+   * When this value changes (and is not null/undefined/false), the content
+   * scrolls to the bottom — used so feedback/result cards that appear below a
+   * grid or map are brought into view instead of staying under the fold.
+   */
+  scrollToEndKey?: string | number | boolean | null;
 }
+
+/** Content further below than this (dp) counts as "more below" and shows the hint pill. */
+const MORE_THRESHOLD = 24;
+/** Bottom padding of the scroll content (leaves room for the pill). */
+const BODY_PAD_BOTTOM = 80;
 
 /**
  * Screen wrapper: sticky header with back button + title + player avatar,
@@ -40,9 +62,58 @@ export function Screen({
   headerColor,
   backLabel,
   footer,
+  scrollToEndKey,
 }: ScreenProps) {
   const accent = headerColor || colors.navy;
+  // Brand gold/teal fail 4.5:1 as text — use their text-safe variants for the subtitle and avatar letter.
+  const accentText =
+    accent === colors.mint || accent === colors.gold
+      ? colors.goldText
+      : accent === colors.teal
+        ? colors.tealText
+        : accent;
   const initial = (player.name || '?').trim()[0]?.toUpperCase() ?? '?';
+  const scale = useTextScale();
+  const scrollRef = useRef<ScrollView>(null);
+  // Measurements live in refs; only the derived boolean is state, so scrolling
+  // doesn't re-render the whole screen on every frame (matters on low-end phones).
+  const viewH = useRef(0);
+  const contentH = useRef(0);
+  const offsetY = useRef(0);
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const pendingScrollToEnd = useRef(false);
+
+  // "More below" affordance: on short phones (or with Extra large text) content
+  // can continue under the fold or under the sticky footer — make that obvious.
+  function recompute() {
+    const more =
+      viewH.current > 0 && contentH.current - (BODY_PAD_BOTTOM - 20) - (offsetY.current + viewH.current) > MORE_THRESHOLD;
+    setHasMoreBelow((prev) => (prev === more ? prev : more));
+  }
+
+  useEffect(() => {
+    if (scrollToEndKey === undefined || scrollToEndKey === null || scrollToEndKey === false) return;
+    pendingScrollToEnd.current = true;
+    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
+    return () => clearTimeout(t);
+  }, [scrollToEndKey]);
+
+  function onContentSizeChange(_w: number, h: number) {
+    contentH.current = h;
+    recompute();
+    if (pendingScrollToEnd.current) {
+      pendingScrollToEnd.current = false;
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }
+  }
+  function onLayout(e: LayoutChangeEvent) {
+    viewH.current = e.nativeEvent.layout.height;
+    recompute();
+  }
+  function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    offsetY.current = e.nativeEvent.contentOffset.y;
+    recompute();
+  }
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -54,34 +125,57 @@ export function Screen({
           accessibilityLabel={`Back to ${backLabel || 'menu'}`}
           style={styles.backBtn}
         >
-          <Text style={[styles.backIcon, { color: accent }]}>‹</Text>
-          <Text style={styles.backLabel}>{backLabel || 'Menu'}</Text>
+          <Ionicons name="chevron-back" size={22 * scale} color={colors.navy} />
+          <Text style={[styles.backLabel, { fontSize: 17 * scale }]}>{backLabel || 'Menu'}</Text>
         </Pressable>
 
         <View style={styles.titleBlock}>
-          <Text style={styles.title} numberOfLines={1}>
+          {/* No numberOfLines: long titles wrap instead of being cut with "…" */}
+          <Text style={[styles.title, { fontSize: 17 * scale, lineHeight: 22 * scale }]} accessibilityRole="header">
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: accent }]}>{subtitle}</Text>
+            <Text style={[styles.subtitle, { color: accentText, fontSize: minFontSize * scale }]}>{subtitle}</Text>
           ) : null}
         </View>
 
         <View style={styles.avatarWrap}>
           <View style={[styles.avatar, { backgroundColor: `${accent}22` }]}>
-            <Text style={[styles.avatarLabel, { color: accent }]}>{initial}</Text>
+            <Text style={[styles.avatarLabel, { color: accentText }]}>{initial}</Text>
           </View>
         </View>
       </View>
 
       {/* Scrollable content — footer sits outside this ScrollView on purpose */}
-      <ScrollView
-        style={styles.bodyScroll}
-        contentContainerStyle={styles.body}
-        showsVerticalScrollIndicator={false}
-      >
-        {children}
-      </ScrollView>
+      <View style={styles.bodyWrap}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.bodyScroll}
+          contentContainerStyle={styles.body}
+          showsVerticalScrollIndicator
+          persistentScrollbar
+          onLayout={onLayout}
+          onContentSizeChange={onContentSizeChange}
+          onScroll={onScroll}
+          scrollEventThrottle={32}
+        >
+          {children}
+        </ScrollView>
+
+        {hasMoreBelow ? (
+          <View style={styles.moreWrap} pointerEvents="box-none">
+            <Pressable
+              onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
+              accessibilityRole="button"
+              accessibilityLabel="Scroll down to see more"
+              style={[styles.morePill, elevation[2]]}
+            >
+              <Text style={[styles.moreLabel, { fontSize: 16 * scale }]}>More below</Text>
+              <Ionicons name="chevron-down" size={20} color={colors.navy} />
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
 
       {/* Sticky footer — outside the scrollable area on purpose */}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
@@ -96,7 +190,8 @@ const styles = StyleSheet.create({
   },
   header: {
     minHeight: touchTarget,
-    paddingHorizontal: 20,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -105,20 +200,17 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderLight,
   },
   backBtn: {
-    minWidth: 52,
-    minHeight: 52,
+    minWidth: touchTarget,
+    minHeight: touchTarget,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  backIcon: {
-    fontSize: 22,
+    gap: 2,
   },
   backLabel: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '600',
     fontFamily: fonts.body,
     color: colors.navy,
@@ -136,7 +228,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: minFontSize,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -144,8 +236,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   avatarWrap: {
-    minWidth: 52,
-    minHeight: 52,
+    minWidth: touchTarget,
+    minHeight: touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -161,9 +253,36 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fonts.display,
   },
+  bodyWrap: {
+    flex: 1,
+    width: '100%',
+  },
   bodyScroll: {
     flex: 1,
     width: '100%',
+  },
+  moreWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 10,
+    alignItems: 'center',
+  },
+  morePill: {
+    minHeight: touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 22,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  moreLabel: {
+    color: colors.navy,
+    fontWeight: '700',
+    fontFamily: fonts.bodyBold,
   },
   body: {
     width: '100%',
@@ -171,7 +290,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: 16,
     paddingTop: 18,
-    paddingBottom: 20,
+    // Room for the "More below" pill so the last line is never hidden under it.
+    paddingBottom: BODY_PAD_BOTTOM,
   },
   footer: {
     flexShrink: 0,

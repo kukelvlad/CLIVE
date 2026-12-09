@@ -1,0 +1,33 @@
+# --- additions for CLIVE (phase 2), root .gitignore ---
+# secrets / signing
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.key
+*.passwords
+*.base64
+*.mobileprovision
+clive-upload.properties
+google-services.json
+GoogleService-Info.plist
+local.properties
+# build outputs / generated
+node_modules/
+dist/
+build/
+.expo/
+.gradle/
+.cxx/
+android/
+ios/
+*.aab
+*.apk
+*.tsbuildinfo
+export-check/
+export-check.zip
+.DS_Store

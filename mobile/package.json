@@ -72,8 +72,12 @@
     "caniuse-lite": "1.0.30001806",
     "terser": "5.49.1",
     "react-native-safe-area-context": "~5.7.0",
-    "expo-secure-store": "~15.0.5",
-    "@supabase/supabase-js": "^2.45.4"
+    "expo-secure-store": "~57.0.1",
+    "@supabase/supabase-js": "^2.45.4",
+    "@react-native-async-storage/async-storage": "2.2.0"
+  },
+  "overrides": {
+    "expo-constants": "57.0.9"
   },
   "packageManager": "npm@10.9.8"
 }

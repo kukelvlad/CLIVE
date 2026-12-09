@@ -2,19 +2,25 @@ import { supabase } from './client';
 import type { ProfileRow } from './types';
 
 /**
- * Ensure there's a signed-in user (anonymous is fine) and return it.
- * Ported from web's onboarding flow: anonymous sign-in happens silently on
- * first launch, a real identity gets linked later via `linkIdentity` once
- * the user opts to save progress (Apple/Google/magic-link) — not yet wired
- * up here, this just covers the anonymous baseline.
+ * Registration is mandatory on clive-stg — anonymous sign-in is disabled server-side, so this
+ * client never calls `signInAnonymously()`. Use `getGoogleSignInUrl`/`completeOAuthRedirect`
+ * (oauth.ts) or `sendEmailOtp`/`verifyEmailOtp` (below) instead.
  */
-export async function ensureAnonymousSession() {
-  const { data } = await supabase.auth.getUser();
-  if (data?.user) return data.user;
 
-  const { data: signInData, error } = await supabase.auth.signInAnonymously();
+/** Step 1 of email sign-in: request a 6-digit code. `shouldCreateUser` lets new users register this way. */
+export async function sendEmailOtp(email: string) {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: true },
+  });
   if (error) throw error;
-  return signInData.user;
+}
+
+/** Step 2 of email sign-in: verify the 6-digit code sent to `email`. */
+export async function verifyEmailOtp(email: string, token: string) {
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) throw error;
+  return data.user;
 }
 
 export async function getProfile(userId: string): Promise<ProfileRow | null> {
@@ -32,11 +38,13 @@ export async function upsertProfile(profile: ProfileRow) {
   if (error) throw error;
 }
 
+export async function signOut() {
+  await supabase.auth.signOut();
+}
+
 /**
  * Real in-app account deletion — calls the `delete-account` Edge Function
- * (JWT-scoped caller identification + service-role admin delete), the same
- * one already deployed and live on the web app. Closes Apple Guideline
- * 5.1.1(v) here too; no new backend work needed, just this client call.
+ * (JWT-scoped caller identification + service-role admin delete).
  */
 export async function deleteAccount() {
   const { data, error } = await supabase.functions.invoke('delete-account');

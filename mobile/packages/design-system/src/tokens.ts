@@ -18,6 +18,11 @@ export const colors = {
   surface: '#FFFCF8',
   text: '#1F2A32',
   textM: '#5E6973',
+  /**
+   * Decorative-only — ~2.8–3.0:1 against bg/surface, below the 4.5:1 body-text
+   * minimum. Never use for text that must be read (captions, labels, hints);
+   * use `textM` instead. Kept for non-text decoration only (e.g. dividers).
+   */
   textS: '#8B949D',
   border: '#DDD4C8',
   borderLight: '#ECE4D8',
@@ -29,6 +34,32 @@ export const colors = {
   info: '#6B92C7',
   focus: '#8AB9FF',
   disabled: '#B8C0C8',
+  /**
+   * 55+ accessibility fixes (Этап A): the brand gold/teal accent colors read
+   * fine as fills/stripes/backgrounds but fail WCAG AA (~2.2–3.5:1) as text on
+   * bg/surface. These are darker text-safe variants of the same hue, ≥4.5:1
+   * against both `bg` and `surface`. Use for any text drawn in the accent
+   * color (domain labels, streak numbers, links) — keep `gold`/`teal` for
+   * fills, stripes, and borders where contrast against bg/surface doesn't apply.
+   */
+  goldText: '#7A5D33', // ~5.6:1 on bg, ~6.0:1 on surface (vs gold's ~2.2:1/2.3:1)
+  tealText: '#4F6B55', // ~5.4:1 on bg, ~5.8:1 on surface (vs teal's ~3.5:1/3.7:1)
+  /** Text color for disabled buttons — white-on-disabled was ~1.8:1; navy-on-disabled is ~5.2:1. */
+  disabledText: '#214A57',
+  /**
+   * Button fills for gold/teal primary buttons (55+ / WCAG AA). White label on
+   * brand `gold`/`mint` (#C5A26C) was ~2.4:1 and on `teal` (#6D8A73) ~3.8:1.
+   * Same hues, darkened (lightness only): goldBtn white 4.9:1, tealBtn white 5.0:1.
+   * Keep `gold`/`teal` for stripes, borders, tints and decoration.
+   */
+  goldBtn: '#8C6B37',
+  tealBtn: '#5D7562',
+  /**
+   * Darker red for red *text* on light backgrounds ("Delete my account") and for
+   * red button fills with a white label. `error` (#C56A62) text on surface is ~3.7:1;
+   * errorText is ~4.9:1 on surface, ~4.7:1 on bg, and white on it is ~5.05:1.
+   */
+  errorText: '#B74D44',
 } as const;
 
 /** Border-radius scale. */
@@ -100,6 +131,31 @@ export const fonts = {
 
 /** Minimum touch target size (accessibility requirement, same as web: 56×56). */
 export const touchTarget = 56;
+
+/**
+ * Smallest allowed font size anywhere in the app (55+ readability floor).
+ * Ported from the inventory audit (inventory-ru.md §4.1): web had captions
+ * down to ~7.5px (The Route map labels) and 11–13px (domain labels, chart
+ * day labels) — all below this floor and all fixed when porting to native.
+ */
+export const minFontSize = 14;
+/** Recommended minimum for primary/body copy (not just the absolute floor above). */
+export const bodyFontSize = 17;
+
+/**
+ * Settings → Text size scale (Normal/Large/Extra large), ported 1:1 from web's
+ * `TEXT_SIZES` (18/20/23px root size → relative scale here since RN has no
+ * document-root rem). Wiring this into a live Settings toggle is Этап B;
+ * these tokens exist now so screens built in Этап A can already multiply
+ * their font sizes by `textScale[...]` instead of hardcoding px values that
+ * would need revisiting later.
+ */
+export const textScale = {
+  normal: 1,
+  large: 20 / 18,
+  xlarge: 23 / 18,
+} as const;
+export type TextSizeId = keyof typeof textScale;
 
 export const spacing = {
   xs: 4,
